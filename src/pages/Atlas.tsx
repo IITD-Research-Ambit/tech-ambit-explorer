@@ -52,7 +52,7 @@ const Atlas = () => {
 
       <main
         className={cn(
-          "absolute inset-x-0 bottom-0 flex flex-col overflow-hidden bg-black transition-[top] duration-500 ease-in-out",
+          "absolute inset-x-0 bottom-0 flex flex-col overflow-hidden bg-background transition-[top] duration-500 ease-in-out",
           isImmersive ? "top-0" : "top-20",
         )}
       >
