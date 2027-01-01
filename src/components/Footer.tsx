@@ -113,6 +113,9 @@ const Footer = () => {
             <p className="text-sm text-muted-foreground mb-6 leading-relaxed">
               Central research repository connecting departments, labs, and innovative projects at IIT Delhi.
             </p>
+            <p className="winter-only mb-6 border-l-2 border-sky-300 pl-3 text-sm text-foreground dark:border-sky-700">
+              Best wishes for the new year from Research Ambit.
+            </p>
             
             <div className="flex items-center space-x-3">
               <a 
