@@ -172,7 +172,7 @@ const phaseContributors: TeamMember[] = [
     email: "ch7221484@iitd.ac.in",
   },
   {
-    name: "Sudarshan Kumar",
+    name: "Sudarshan Kumar Oraon",
     role: "Tech",
     avatar: sudarshanKumarAvatar,
     entryNumber: "ch7221511@iitd.ac.in",
