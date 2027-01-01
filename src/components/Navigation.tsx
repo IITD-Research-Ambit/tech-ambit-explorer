@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import instituteSeal from "@/assets/brand/institute-seal.png";
-import { Menu, X, Moon, Sun, LogIn, LogOut } from "lucide-react";
+import { Menu, X, Moon, Sun, LogIn, LogOut, Snowflake } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -56,6 +56,7 @@ const Navigation = () => {
       className={cn(
         "fixed top-0 left-0 right-0 z-50 transition-all duration-300 text-foreground",
         "bg-background/85 backdrop-blur-md border-b border-border/70",
+        "winter-nav",
         isScrolled && "bg-background/95 shadow-card border-border",
       )}
     >
@@ -76,8 +77,11 @@ const Navigation = () => {
               />
             </a>
             <Link to="/" className="flex flex-col min-w-0 group" aria-label="Research Ambit home">
-              <span className="font-bold text-lg leading-tight bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-                Research Ambit
+              <span className="flex items-center gap-1.5">
+                <span className="font-bold text-lg leading-tight bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+                  Research Ambit
+                </span>
+                <Snowflake aria-hidden="true" className="winter-only h-3.5 w-3.5 shrink-0 text-sky-600/75 dark:text-sky-300/75" strokeWidth={1.5} />
               </span>
               <span className="text-xs text-muted-foreground">Indian Institute of Technology Delhi</span>
             </Link>

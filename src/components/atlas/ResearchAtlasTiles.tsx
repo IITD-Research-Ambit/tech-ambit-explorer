@@ -17,6 +17,7 @@ import {
   tileObjectId, type AtlasTree, type AtlasDict, type AtlasPointCoord, type DecodedTile,
 } from "./atlasTiles";
 import { allNodeKeys, themeColorHex, TileManager } from "./atlasOctree";
+import { useAtlasPalette } from "./useAtlasPalette";
 import { createThemeSphereLayout, type ThemeSphereLayout } from "./atlasThemeSphereLayout";
 import { themeDisplayName } from "./atlasClusters";
 import {
@@ -30,7 +31,6 @@ import type {
 } from "./types";
 import type { AtlasMode } from "./ResearchAtlas";
 
-const BG = "#000000";
 /** Default camera distance — far enough to see the full theme cloud on open. */
 const DEFAULT_CAMERA_Z = 15.5;
 const POINT_BUDGET = 250_000;
@@ -127,12 +127,12 @@ function FilterCombobox({
         aria-haspopup="listbox"
         aria-expanded={open}
         className={cn(
-          "flex h-10 w-full items-center gap-2 rounded-lg sm:h-11 border bg-slate-950/80 pl-3 pr-2.5 text-sm outline-none transition-colors",
-          open ? "border-blue-500" : "border-slate-700 hover:border-slate-600",
+          "flex h-10 w-full items-center gap-2 rounded-lg sm:h-11 border bg-background/80 pl-3 pr-2.5 text-sm outline-none transition-colors",
+          open ? "border-ring" : "border-border hover:border-ring/60",
         )}
       >
         <span className="shrink-0">{icon}</span>
-        <span className={cn("min-w-0 flex-1 truncate text-left", selected ? "text-slate-100" : "text-slate-400")}>
+        <span className={cn("min-w-0 flex-1 truncate text-left", selected ? "text-foreground" : "text-muted-foreground")}>
           {selected?.label ?? placeholder}
         </span>
         {selected && (
@@ -144,18 +144,18 @@ function FilterCombobox({
               if (ev.key === "Enter" || ev.key === " ") { ev.stopPropagation(); pick(""); }
             }}
             aria-label={`Clear ${placeholder}`}
-            className="shrink-0 rounded-full p-0.5 text-slate-400 hover:text-white"
+            className="shrink-0 rounded-full p-0.5 text-muted-foreground hover:text-foreground"
           >
             <X className="h-3.5 w-3.5" />
           </span>
         )}
-        <ChevronDown className={cn("h-4 w-4 shrink-0 text-slate-500 transition-transform", open && "rotate-180")} />
+        <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
 
       {open && (
-        <div className="absolute left-0 right-0 z-50 mt-1 overflow-hidden rounded-lg border border-slate-700 bg-slate-950/95 shadow-2xl backdrop-blur-md">
-          <div className="relative border-b border-slate-800">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+        <div className="absolute left-0 right-0 z-50 mt-1 overflow-hidden rounded-lg border border-border bg-popover/95 shadow-2xl backdrop-blur-md">
+          <div className="relative border-b border-border">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               ref={inputRef}
               name="filter"
@@ -167,7 +167,7 @@ function FilterCombobox({
                 if (ev.key === "Enter" && visible.length === 1) pick(visible[0].value);
               }}
               placeholder={searchPlaceholder}
-              className="h-9 w-full bg-transparent pl-9 pr-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+              className="h-9 w-full bg-transparent pl-9 pr-3 text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
           </div>
           <ul role="listbox" className="max-h-44 overflow-y-auto overscroll-contain p-1">
@@ -176,15 +176,15 @@ function FilterCombobox({
                 type="button"
                 onClick={() => pick("")}
                 className={cn(
-                  "w-full truncate rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-slate-800/80",
-                  !value ? "text-blue-400" : "text-slate-300",
+                  "w-full truncate rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-secondary",
+                  !value ? "text-primary" : "text-secondary-foreground",
                 )}
               >
                 {placeholder}
               </button>
             </li>
             {visible.length === 0 && (
-              <li className="px-2.5 py-2 text-sm text-slate-500">No matches</li>
+              <li className="px-2.5 py-2 text-sm text-muted-foreground">No matches</li>
             )}
             {visible.map((option) => (
               <li key={option.value}>
@@ -192,13 +192,13 @@ function FilterCombobox({
                   type="button"
                   onClick={() => pick(option.value)}
                   className={cn(
-                    "w-full rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-slate-800/80",
-                    option.value === value ? "text-blue-400" : "text-slate-200",
+                    "w-full rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-secondary",
+                    option.value === value ? "text-primary" : "text-foreground",
                   )}
                 >
                   <span className="block truncate">{option.label}</span>
                   {option.sub && (
-                    <span className="block truncate text-[11px] text-slate-500">{option.sub}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground">{option.sub}</span>
                   )}
                 </button>
               </li>
@@ -260,8 +260,18 @@ type DomainLabelEntry = {
 
 const LABEL_GAP_PX = 3;
 
+function categoryInk(color: string, dark: boolean): string {
+  return dark ? color : `#${new THREE.Color(color).multiplyScalar(0.18).getHexString()}`;
+}
+
+function paintLabel(entry: ThemeLabelEntry | DomainLabelEntry, color: string) {
+  entry.titleEl.style.color = color;
+  (entry.tip.material as THREE.MeshBasicMaterial).color.set(color);
+  (entry.line.material as THREE.LineBasicMaterial).color.set(color);
+}
+
 /** Labels have a fixed pixel size, so dense or narrow views collide; push later ones down until clear. */
-function declutterLabels(roots: Iterable<HTMLElement>) {
+function declutterLabels(roots: Iterable<HTMLElement>, bounds: DOMRect) {
   const items: Array<{ el: HTMLElement; r: DOMRect }> = [];
   for (const el of roots) {
     el.style.translate = "";
@@ -271,20 +281,26 @@ function declutterLabels(roots: Iterable<HTMLElement>) {
   const placed: Array<{ left: number; right: number; top: number; bottom: number }> = [];
   for (const { el, r } of items) {
     if (r.width === 0) continue;
+    // Keep partially clipped phone labels readable without changing their 3D anchors.
+    // Theme titles extend 6px past the measured root on each side.
+    const left = bounds.width < 640 && r.right + 6 > bounds.left && r.left - 6 < bounds.right
+      ? Math.max(bounds.left + 10, Math.min(r.left, bounds.right - r.width - 10))
+      : r.left;
+    const right = left + r.width;
     let top = r.top;
     let moved = true;
     while (moved) {
       moved = false;
       for (const p of placed) {
-        if (r.left < p.right + LABEL_GAP_PX && r.right > p.left - LABEL_GAP_PX
+        if (left < p.right + LABEL_GAP_PX && right > p.left - LABEL_GAP_PX
           && top < p.bottom + LABEL_GAP_PX && top + r.height > p.top - LABEL_GAP_PX) {
           top = p.bottom + LABEL_GAP_PX;
           moved = true;
         }
       }
     }
-    if (top !== r.top) el.style.translate = `0 ${Math.round(top - r.top)}px`;
-    placed.push({ left: r.left, right: r.right, top, bottom: top + r.height });
+    if (left !== r.left || top !== r.top) el.style.translate = `${left - r.left}px ${Math.round(top - r.top)}px`;
+    placed.push({ left, right, top, bottom: top + r.height });
   }
 }
 
@@ -779,13 +795,13 @@ function ThemeClusterPanel({
   };
 
   return (
-    <aside className="absolute top-0 right-0 bottom-0 z-40 w-full sm:w-[420px] border-l border-slate-700/60 bg-slate-950/95 backdrop-blur-md overflow-y-auto shadow-2xl">
-      <div className="sticky top-0 z-10 flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-700/60 bg-slate-950/95">
-        <span className="text-xs font-semibold uppercase tracking-wide text-cyan-400/90">
+    <aside className="absolute top-0 right-0 bottom-0 z-40 w-full sm:w-[420px] border-l border-border bg-popover/95 backdrop-blur-md overflow-y-auto shadow-2xl">
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-2 px-4 py-3 border-b border-border bg-popover/95">
+        <span className="text-xs font-semibold uppercase tracking-wide text-primary">
           {domain ? "Domain cluster" : "Theme cluster"}
         </span>
         <Button type="button" size="icon" variant="ghost" onClick={onClose}
-          className="h-8 w-8 text-slate-400 hover:text-white hover:bg-slate-800" aria-label="Close">
+          className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-secondary" aria-label="Close">
           <X className="h-4 w-4" />
         </Button>
       </div>
@@ -797,14 +813,14 @@ function ThemeClusterPanel({
             <span className="mt-1 h-3 w-3 shrink-0 rounded-full"
               style={{ backgroundColor: themeColor, boxShadow: `0 0 8px ${themeColor}` }} />
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-white leading-snug">{domain || theme}</p>
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="text-sm font-semibold text-foreground leading-snug">{domain || theme}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
                 {domain
                   ? <>Papers in this domain{breakdown ? ` · ${formatCount(breakdown.totalPapers)} total` : ""}</>
                   : <>Papers matching “{query}” in this theme{breakdown ? ` · ${formatCount(breakdown.totalPapers)} total` : ""}</>}
               </p>
               {domain && (
-                <p className="mt-0.5 text-[11px] text-slate-500 truncate">in {theme}</p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground truncate">in {theme}</p>
               )}
             </div>
           </div>
@@ -812,25 +828,25 @@ function ThemeClusterPanel({
 
         <Input value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}
           placeholder="Filter departments…"
-          className="h-9 rounded-lg border-slate-700 bg-slate-900/80 text-sm text-white placeholder:text-slate-500" />
+          className="h-9 rounded-lg border-border bg-card/95 text-sm text-foreground placeholder:text-muted-foreground" />
 
         {loading && (
-          <div className="flex items-center gap-2 text-sm text-slate-400 py-4">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground py-4">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading departments…
           </div>
         )}
 
         {!loading && Boolean(error) && (
-          <ErrorState size="compact" tone="dark" error={error} title="Couldn't load departments" onRetry={onRetry} />
+          <ErrorState size="compact" error={error} title="Couldn't load departments" onRetry={onRetry} />
         )}
 
         {!loading && breakdown && depts.length === 0 && (
-          <p className="text-sm text-slate-500">No departments found for this theme and search.</p>
+          <p className="text-sm text-muted-foreground">No departments found for this theme and search.</p>
         )}
 
         {!loading && breakdown && depts.length > 0 && (
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 flex items-center gap-1">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1">
               <Building2 className="h-3.5 w-3.5" />
               Departments ({depts.length})
             </p>
@@ -840,31 +856,31 @@ function ThemeClusterPanel({
               const hasFaculty = faculty.length > 0;
               return (
                 <div key={dept.department}
-                  className="rounded-xl border border-slate-700/50 bg-slate-900/40 overflow-hidden">
+                  className="rounded-xl border border-border bg-muted/60 overflow-hidden">
                   <button type="button"
                     onClick={() => {
                       setOpenDept(isOpen ? null : dept.department);
                       setOpenFaculty(null);
                     }}
-                    className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-slate-800/50 transition-colors">
+                    className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-secondary transition-colors">
                     <ChevronDown className={cn(
-                      "h-4 w-4 shrink-0 text-slate-500 transition-transform",
+                      "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
                       isOpen && "rotate-180",
                     )} />
-                    <span className="flex-1 min-w-0 text-sm font-medium text-slate-200 truncate">
+                    <span className="flex-1 min-w-0 text-sm font-medium text-foreground truncate">
                       {dept.department}
                     </span>
-                    <span className="shrink-0 text-xs text-slate-500">
+                    <span className="shrink-0 text-xs text-muted-foreground">
                       {hasFaculty
                         ? `${formatCount(faculty.length)} faculty · ${formatCount(dept.paperCount)} papers`
                         : `${formatCount(dept.paperCount)} papers`}
                     </span>
                   </button>
                   {isOpen && (
-                    <div className="border-t border-slate-800/80 px-2 py-2 space-y-1 max-h-80 overflow-y-auto">
+                    <div className="border-t border-border px-2 py-2 space-y-1 max-h-80 overflow-y-auto">
                       {hasFaculty ? (
                         <>
-                          <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500 flex items-center gap-1">
+                          <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1">
                             <User className="h-3 w-3" />
                             Faculty in this department
                           </p>
@@ -872,42 +888,42 @@ function ThemeClusterPanel({
                             const facKey = `${dept.department}::${fac.facultyId || fac.name}`;
                             const facOpen = openFaculty === facKey;
                             return (
-                              <div key={facKey} className="rounded-lg border border-slate-800/80 bg-slate-950/40 overflow-hidden">
+                              <div key={facKey} className="rounded-lg border border-border bg-background/60 overflow-hidden">
                                 <button
                                   type="button"
                                   onClick={() => setOpenFaculty(facOpen ? null : facKey)}
-                                  className="flex w-full items-center gap-2 px-2.5 py-2 text-left hover:bg-slate-800/50 transition-colors"
+                                  className="flex w-full items-center gap-2 px-2.5 py-2 text-left hover:bg-secondary transition-colors"
                                 >
                                   <ChevronRight className={cn(
-                                    "h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform",
+                                    "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform",
                                     facOpen && "rotate-90",
                                   )} />
-                                  <User className="h-3.5 w-3.5 shrink-0 text-violet-400" />
-                                  <span className="flex-1 min-w-0 text-xs font-medium text-slate-200 truncate">
+                                  <User className="h-3.5 w-3.5 shrink-0 text-primary" />
+                                  <span className="flex-1 min-w-0 text-xs font-medium text-foreground truncate">
                                     {fac.name}
                                   </span>
-                                  <span className="shrink-0 text-[10px] text-slate-500">
+                                  <span className="shrink-0 text-[10px] text-muted-foreground">
                                     {formatCount(fac.paperCount)}
                                   </span>
                                 </button>
                                 {facOpen && (
-                                  <ul className="border-t border-slate-800/80 px-1.5 py-1.5 space-y-0.5">
+                                  <ul className="border-t border-border px-1.5 py-1.5 space-y-0.5">
                                     {fac.papers.map((p) => (
                                       <li key={p.id || String(p.i)}>
                                         <button
                                           type="button"
                                           onClick={() => pickPaper(p)}
-                                          className="w-full rounded-md px-2 py-1.5 text-left hover:bg-slate-800/70 transition-colors"
+                                          className="w-full rounded-md px-2 py-1.5 text-left hover:bg-secondary transition-colors"
                                         >
-                                          <span className="block text-xs text-white leading-snug line-clamp-2">{p.title}</span>
+                                          <span className="block text-xs text-foreground leading-snug line-clamp-2">{p.title}</span>
                                           {p.topic && (
-                                            <span className="block mt-0.5 text-[10px] text-slate-500 truncate">{p.topic}</span>
+                                            <span className="block mt-0.5 text-[10px] text-muted-foreground truncate">{p.topic}</span>
                                           )}
                                         </button>
                                       </li>
                                     ))}
                                     {fac.paperCount > fac.papers.length && (
-                                      <li className="px-2 py-1 text-[10px] text-slate-500">
+                                      <li className="px-2 py-1 text-[10px] text-muted-foreground">
                                         Showing {formatCount(fac.papers.length)} of {formatCount(fac.paperCount)} papers
                                       </li>
                                     )}
@@ -923,16 +939,16 @@ function ThemeClusterPanel({
                             <li key={p.id || String(p.i)}>
                               <button type="button"
                                 onClick={() => pickPaper(p)}
-                                className="w-full rounded-lg px-2 py-2 text-left hover:bg-slate-800/70 transition-colors">
-                                <span className="block text-xs text-white leading-snug line-clamp-2">{p.title}</span>
+                                className="w-full rounded-lg px-2 py-2 text-left hover:bg-secondary transition-colors">
+                                <span className="block text-xs text-foreground leading-snug line-clamp-2">{p.title}</span>
                                 {p.topic && (
-                                  <span className="block mt-0.5 text-[10px] text-slate-500 truncate">{p.topic}</span>
+                                  <span className="block mt-0.5 text-[10px] text-muted-foreground truncate">{p.topic}</span>
                                 )}
                               </button>
                             </li>
                           ))}
                           {dept.paperCount > dept.papers.length && (
-                            <li className="px-2 py-1 text-[10px] text-slate-500">
+                            <li className="px-2 py-1 text-[10px] text-muted-foreground">
                               Showing {formatCount(dept.papers.length)} of {formatCount(dept.paperCount)} papers
                             </li>
                           )}
@@ -967,38 +983,38 @@ function PaperPanel({
   ].filter((t) => t.label) as { label: string; type: ClusterLevel }[];
 
   return (
-    <aside className="absolute top-0 right-0 bottom-0 z-40 w-full sm:w-[400px] border-l border-slate-700/60 bg-slate-950/95 backdrop-blur-md overflow-y-auto shadow-2xl">
-      <div className="sticky top-0 z-10 flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-700/60 bg-slate-950/95">
-        <span className="text-xs font-semibold uppercase tracking-wide text-cyan-400/90">Paper details</span>
+    <aside className="absolute top-0 right-0 bottom-0 z-40 w-full sm:w-[400px] border-l border-border bg-popover/95 backdrop-blur-md overflow-y-auto shadow-2xl">
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-2 px-4 py-3 border-b border-border bg-popover/95">
+        <span className="text-xs font-semibold uppercase tracking-wide text-primary">Paper details</span>
         <Button type="button" size="icon" variant="ghost" onClick={onClose}
-          className="h-8 w-8 text-slate-400 hover:text-white hover:bg-slate-800" aria-label="Close">
+          className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-secondary" aria-label="Close">
           <X className="h-4 w-4" />
         </Button>
       </div>
 
       <div className="p-4 space-y-4">
-        <div className="rounded-xl border border-cyan-500/25 bg-cyan-950/20 p-3">
-          <p className="text-[10px] uppercase tracking-wide text-cyan-400/80 mb-2">Highlight related papers</p>
+        <div className="rounded-xl border border-primary/25 bg-primary/5 p-3">
+          <p className="text-[10px] uppercase tracking-wide text-primary mb-2">Highlight related papers</p>
           <div className="flex flex-wrap gap-1.5">
             {tags.map((t) => (
               <span
                 key={t.type}
-                className="inline-flex items-center gap-1 rounded-full border border-slate-600/50 bg-slate-900/80 px-3 py-1 text-[11px] text-slate-300 pointer-events-none select-none"
+                className="inline-flex items-center gap-1 rounded-full border border-border bg-card/95 px-3 py-1 text-[11px] text-secondary-foreground pointer-events-none select-none"
               >
-                <Tag className="h-3 w-3 text-cyan-400/80" />
-                <span className="text-slate-500 mr-0.5">{t.type}:</span>{t.label}
+                <Tag className="h-3 w-3 text-primary" />
+                <span className="text-muted-foreground mr-0.5">{t.type}:</span>{t.label}
               </span>
             ))}
           </div>
         </div>
 
-        <h2 className="text-base font-semibold text-white leading-snug">
+        <h2 className="text-base font-semibold text-foreground leading-snug">
           {detail?.title || paper.title || "Loading title…"}
         </h2>
 
         {!detailLoading && (detail?.iitd_faculty?.length ?? 0) > 0 && (
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2 flex items-center gap-1">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2 flex items-center gap-1">
               <User className="h-3.5 w-3.5" /> IIT Delhi faculty
             </p>
             <ul className="space-y-2">
@@ -1006,14 +1022,14 @@ function PaperPanel({
                 <li key={f.facultyId}>
                   {f.kerberos ? (
                     <a href={`/faculty/${f.kerberos}`} target="_blank" rel="noopener noreferrer"
-                      className="block rounded-lg border border-cyan-500/30 bg-cyan-950/30 px-3 py-2 hover:bg-cyan-950/50 transition-colors">
-                      <span className="font-medium text-cyan-200">{f.name}</span>
-                      {f.department && <span className="block text-xs text-slate-400 mt-0.5">{f.department}</span>}
+                      className="block rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 hover:bg-secondary transition-colors">
+                      <span className="font-medium text-primary">{f.name}</span>
+                      {f.department && <span className="block text-xs text-muted-foreground mt-0.5">{f.department}</span>}
                     </a>
                   ) : (
-                    <div className="rounded-lg border border-slate-700/50 bg-slate-900/50 px-3 py-2">
-                      <span className="font-medium text-white">{f.name}</span>
-                      {f.department && <span className="block text-xs text-slate-400 mt-0.5">{f.department}</span>}
+                    <div className="rounded-lg border border-border bg-muted/60 px-3 py-2">
+                      <span className="font-medium text-foreground">{f.name}</span>
+                      {f.department && <span className="block text-xs text-muted-foreground mt-0.5">{f.department}</span>}
                     </div>
                   )}
                 </li>
@@ -1023,30 +1039,30 @@ function PaperPanel({
         )}
 
         <div className="grid grid-cols-2 gap-3 text-sm">
-          <div className="rounded-lg border border-slate-700/50 bg-slate-900/50 px-3 py-2">
-            <p className="text-xs text-slate-500">Citations</p>
-            <p className="font-semibold text-cyan-300">{citations}</p>
+          <div className="rounded-lg border border-border bg-muted/60 px-3 py-2">
+            <p className="text-xs text-muted-foreground">Citations</p>
+            <p className="font-semibold text-primary">{citations}</p>
           </div>
           {year != null && (
-            <div className="rounded-lg border border-slate-700/50 bg-slate-900/50 px-3 py-2">
-              <p className="text-xs text-slate-500 flex items-center gap-1"><Calendar className="h-3 w-3" /> Year</p>
-              <p className="font-semibold text-white">{year}</p>
+            <div className="rounded-lg border border-border bg-muted/60 px-3 py-2">
+              <p className="text-xs text-muted-foreground flex items-center gap-1"><Calendar className="h-3 w-3" /> Year</p>
+              <p className="font-semibold text-foreground">{year}</p>
             </div>
           )}
         </div>
 
         {detailLoading && (
-          <div className="flex items-center gap-2 text-sm text-slate-400 py-2">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading full details…
           </div>
         )}
 
         {!detailLoading && (detail?.authors?.length ?? 0) > 0 && (
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2 flex items-center gap-1">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2 flex items-center gap-1">
               <Users className="h-3.5 w-3.5" /> Authors
             </p>
-            <p className="text-sm text-slate-300 leading-relaxed">
+            <p className="text-sm text-secondary-foreground leading-relaxed">
               {detail!.authors!.map((a) => a.name).filter(Boolean).join(", ")}
             </p>
           </div>
@@ -1054,7 +1070,7 @@ function PaperPanel({
 
         {linkMeta && (
           <a href={linkMeta.href} target="_blank" rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm px-4 py-2.5 transition-colors">
+            className="inline-flex items-center gap-2 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-sm px-4 py-2.5 transition-colors">
             <ExternalLink className="h-4 w-4" /> {linkMeta.label}
           </a>
         )}
@@ -1070,6 +1086,8 @@ export default function ResearchAtlasTiles({
   mode?: AtlasMode;
   onModeChange?: (mode: AtlasMode) => void;
 } = {}) {
+  const palette = useAtlasPalette();
+  const paletteRef = useRef(palette);
   const [searchParams] = useSearchParams();
   const containerRef = useRef<HTMLDivElement>(null);
   const chromeRef = useRef<HTMLDivElement>(null);
@@ -1275,7 +1293,6 @@ export default function ResearchAtlasTiles({
 
       countEl.style.display = "block";
       countEl.style.fontSize = filterActive ? "9px" : "10px";
-      countEl.style.color = "#94a3b8";
     }
   }, []);
 
@@ -1370,11 +1387,8 @@ export default function ResearchAtlasTiles({
           d.tip.visible = false;
           continue;
         }
-        const col = `hsl(${c.hue}, 72%, 66%)`;
-        d.titleEl.style.color = col;
+        paintLabel(d, categoryInk(`hsl(${c.hue}, 72%, 66%)`, paletteRef.current.isDark));
         d.countEl.textContent = formatThemeCountLabel(c.count);
-        (d.tip.material as THREE.MeshBasicMaterial).color.set(col);
-        (d.line.material as THREE.LineBasicMaterial).color.set(col);
         d.tip.position.set(c.cx, c.cy, c.cz);
         d.obj.position.set(c.lx, c.ly, c.lz);
         d.line.geometry.setFromPoints([
@@ -1466,12 +1480,9 @@ export default function ResearchAtlasTiles({
     e.overlayGeom.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     e.overlayGeom.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     e.overlayGeom.setDrawRange(0, n);
-    // Soft additive overlay — same nebula style as the base cloud.
-    e.overlayMat.blending = THREE.AdditiveBlending;
     e.overlayMat.depthTest = false;
     e.overlayMat.uniforms.uSize.value = layout ? 0.08 : 0.07;
-    e.overlayMat.uniforms.uAlpha.value = layout ? 0.58 : 0.78;
-    e.overlayMat.uniforms.uMaxPx.value = 10.0 * Math.min(window.devicePixelRatio || 1, 2);
+    e.overlayMat.uniforms.uAlpha.value = layout ? 0.78 : 0.88;
     e.overlayMat.needsUpdate = true;
     e.overlay.visible = n > 0;
     // Hide the full atlas cloud while filtering so only matched papers show.
@@ -1734,10 +1745,10 @@ export default function ResearchAtlasTiles({
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
-    renderer.setClearColor(BG, 1);
+    renderer.setClearColor(paletteRef.current.background, 1);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(BG, 0.018);
+    scene.fog = new THREE.FogExp2(paletteRef.current.background, 0.018);
 
     const camera = new THREE.PerspectiveCamera(55, width / height, 0.01, 120);
     const startZ = fitToAspect(themeOverviewCameraZ(themeSphereLayout), width / height);
@@ -1752,31 +1763,37 @@ export default function ResearchAtlasTiles({
     // Leave headroom for the drilled domain cloud, which frames from ~12-15 away.
     controls.maxDistance = 36;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    // Readable dots without packing into a solid glow at overview distance.
+    const dpr = renderer.getPixelRatio();
+    // Size paper marks in CSS pixels before converting to the WebGL drawing buffer.
+    // A distant or filtered paper should not disappear on a high-density display.
+    const paperVertexShader = `
+      attribute vec3 color;
+      uniform float uSize, uMaxPx, uPixelRatio;
+      varying vec3 vColor;
+      void main() {
+        vColor = color;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        float diameter = uSize * (300.0 / max(-mv.z, 0.08));
+        gl_PointSize = clamp(diameter, 1.7, uMaxPx) * uPixelRatio;
+        gl_Position = projectionMatrix * mv;
+      }`;
     const baseMaterial = new THREE.ShaderMaterial({
       uniforms: {
-        uSize: { value: 0.068 },
+        uGain: { value: 1 },
+        uSize: { value: 0.085 },
         uDim: { value: 1.0 },
-        uMaxPx: { value: 8.5 * dpr },
+        uMaxPx: { value: 8.5 },
+        uPixelRatio: { value: dpr },
       },
-      vertexShader: `
-        attribute vec3 color; uniform float uSize; uniform float uMaxPx; varying vec3 vColor;
-        void main() {
-          vColor = color;
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = min(uSize * (300.0 / max(-mv.z, 0.08)), uMaxPx);
-          gl_Position = projectionMatrix * mv;
-        }`,
+      vertexShader: paperVertexShader,
       fragmentShader: `
-        varying vec3 vColor; uniform float uDim;
+        varying vec3 vColor; uniform float uDim; uniform float uGain;
         void main() {
           vec2 c = gl_PointCoord - vec2(0.5);
           float d = length(c);
           if (d > 0.5) discard;
-          // Soft dust mote — enough body to read, not enough to bleach cores.
-          float edge = smoothstep(0.5, 0.14, d);
-          gl_FragColor = vec4(vColor, 0.48 * uDim * edge);
+          float edge = 1.0 - smoothstep(0.24, 0.5, d);
+          gl_FragColor = vec4(vColor * uGain, 0.68 * uDim * edge);
         }`,
       transparent: true,
       depthWrite: false,
@@ -1797,30 +1814,23 @@ export default function ResearchAtlasTiles({
     overlayGeom.setAttribute("color", new THREE.BufferAttribute(new Float32Array(0), 3));
     const overlayMat = new THREE.ShaderMaterial({
       uniforms: {
+        uGain: { value: 1 },
         uSize: { value: 0.07 },
-        uAlpha: { value: 0.78 },
-        uMaxPx: { value: 10.0 * dpr },
+        uAlpha: { value: 0.88 },
+        uMaxPx: { value: 10.0 },
+        uPixelRatio: { value: dpr },
       },
-      vertexShader: `
-        attribute vec3 color;
-        varying vec3 vColor;
-        uniform float uSize;
-        uniform float uMaxPx;
-        void main() {
-          vColor = color;
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = min(uSize * (300.0 / max(-mv.z, 0.08)), uMaxPx);
-          gl_Position = projectionMatrix * mv;
-        }`,
+      vertexShader: paperVertexShader,
       fragmentShader: `
         varying vec3 vColor;
         uniform float uAlpha;
+        uniform float uGain;
         void main() {
           vec2 c = gl_PointCoord - vec2(0.5);
           float d = length(c);
           if (d > 0.5) discard;
-          float edge = smoothstep(0.5, 0.16, d);
-          gl_FragColor = vec4(vColor, uAlpha * edge);
+          float edge = 1.0 - smoothstep(0.24, 0.5, d);
+          gl_FragColor = vec4(vColor * uGain, uAlpha * edge);
         }`,
       transparent: true,
       depthWrite: false,
@@ -1892,7 +1902,6 @@ export default function ResearchAtlasTiles({
         "letter-spacing:0.01em",
         "padding:4px 6px",
         "margin:-4px -6px",
-        "text-shadow:0 0 8px rgba(0,0,0,0.95),0 1px 3px rgba(0,0,0,0.9)",
       ].join(";");
       titleEl.textContent = themeDisplayName(themeName);
       // Theme name text drills. Nearby canvas dots are suppressed by hit-zone logic.
@@ -1907,10 +1916,9 @@ export default function ResearchAtlasTiles({
         "pointer-events:none",
         "display:block",
         "font-size:10px",
-        "color:#94a3b8",
+        "color:var(--atlas-count)",
         "font-weight:500",
         "line-height:1.2",
-        "text-shadow:0 0 6px rgba(0,0,0,0.95),0 1px 2px rgba(0,0,0,0.85)",
       ].join(";");
       countEl.textContent = formatThemeCountLabel(fullCount);
 
@@ -2040,7 +2048,6 @@ export default function ResearchAtlasTiles({
           `color:${color}`,
           "line-height:1.2",
           "letter-spacing:0.01em",
-          "text-shadow:0 0 8px rgba(0,0,0,0.95),0 1px 3px rgba(0,0,0,0.9)",
         ].join(";");
         dTitle.textContent =
           anchor.domain.length > 30 ? `${anchor.domain.slice(0, 29)}…` : anchor.domain;
@@ -2049,10 +2056,9 @@ export default function ResearchAtlasTiles({
         dCount.style.cssText = [
           "display:block",
           "font-size:9px",
-          "color:#94a3b8",
+          "color:var(--atlas-count)",
           "font-weight:500",
           "line-height:1.15",
-          "text-shadow:0 0 6px rgba(0,0,0,0.95),0 1px 2px rgba(0,0,0,0.85)",
         ].join(";");
         dCount.textContent = formatThemeCountLabel(anchor.count ?? 0);
 
@@ -2322,7 +2328,7 @@ export default function ResearchAtlasTiles({
         declutterLabels([
           ...Array.from(e.labelByTheme.values(), (l) => l.root),
           ...Array.from(e.labelByDomain.values()).flat().map((l) => l.root),
-        ]);
+        ], container.getBoundingClientRect());
         e.dirty = false;
       }
     };
@@ -2364,7 +2370,29 @@ export default function ResearchAtlasTiles({
       }
       engineRef.current = null;
     };
-  }, [loading, error, streamNow, rendererEpoch]);
+  }, [loading, error, streamNow, rendererEpoch, resolvePaperDisplayPos]);
+
+  // Repaint mounted resources. Theme changes must not restart streaming or move the camera.
+  useEffect(() => {
+    paletteRef.current = palette;
+    const e = engineRef.current;
+    if (!e) return;
+    e.renderer.setClearColor(palette.background, 1);
+    e.scene.fog?.color.set(palette.background);
+    for (const mat of [e.baseMaterial, e.overlayMat]) {
+      mat.blending = palette.isDark ? THREE.AdditiveBlending : THREE.NormalBlending;
+      mat.uniforms.uGain.value = palette.isDark ? 1 : 0.54;
+    }
+    (e.marker.material as THREE.MeshBasicMaterial).color.set(palette.ink);
+    const labels = e.labelRenderer.domElement.style;
+    labels.setProperty("--atlas-count", palette.muted);
+    labels.textShadow = `0 0 4px ${palette.background}, 0 1px 2px ${palette.background}`;
+    dictRef.current?.themes.forEach((theme, id) => {
+      const label = e.labelByTheme.get(theme);
+      if (label) paintLabel(label, categoryInk(themeColorHex(id), palette.isDark));
+    });
+    syncDrillLabels();
+  }, [palette, atlasReady, rendererEpoch, syncDrillLabels]);
 
   useEffect(() => {
     const e = engineRef.current;
@@ -2686,8 +2714,8 @@ export default function ResearchAtlasTiles({
 
   return (
     <div className={cn(
-      "relative flex flex-col flex-1 min-h-0 bg-black text-white",
-      isViewMode && "ring-1 ring-white/10",
+      "relative flex flex-col flex-1 min-h-0 bg-background text-foreground",
+      isViewMode && "ring-1 ring-border",
     )}>
       <div
         ref={chromeRef}
@@ -2700,15 +2728,15 @@ export default function ResearchAtlasTiles({
           {isExploreMode && (
             <div className="flex items-center gap-2 pointer-events-auto">
               <Button type="button" variant="outline" size="icon" onClick={() => zoomBy(1 / 1.3)}
-                className="h-9 w-9 rounded-full border-slate-600 bg-slate-900/80 text-slate-200 backdrop-blur-sm hover:bg-slate-800" aria-label="Zoom in">
+                className="h-9 w-9 rounded-full border-border bg-card/95 text-foreground backdrop-blur-sm hover:bg-secondary" aria-label="Zoom in">
                 <ZoomIn className="h-4 w-4" />
               </Button>
               <Button type="button" variant="outline" size="icon" onClick={() => zoomBy(1.3)}
-                className="h-9 w-9 rounded-full border-slate-600 bg-slate-900/80 text-slate-200 backdrop-blur-sm hover:bg-slate-800" aria-label="Zoom out">
+                className="h-9 w-9 rounded-full border-border bg-card/95 text-foreground backdrop-blur-sm hover:bg-secondary" aria-label="Zoom out">
                 <ZoomOut className="h-4 w-4" />
               </Button>
               <Button type="button" variant="outline" size="sm" onClick={resetView}
-                className="h-9 w-9 rounded-full border-slate-600 bg-slate-900/80 p-0 text-slate-200 backdrop-blur-sm hover:bg-slate-800 sm:w-auto sm:px-3"
+                className="h-9 w-9 rounded-full border-border bg-card/95 p-0 text-foreground backdrop-blur-sm hover:bg-secondary sm:w-auto sm:px-3"
                 aria-label="Reset view" title="Reset view">
                 <RotateCcw className="h-3.5 w-3.5 sm:mr-1.5" />
                 <span className="hidden sm:inline">Reset view</span>
@@ -2717,8 +2745,8 @@ export default function ResearchAtlasTiles({
           )}
           <div
             className={cn(
-              "ml-auto inline-flex rounded-full border border-slate-600 bg-slate-900/90 p-1 backdrop-blur-sm shadow-lg pointer-events-auto sm:ml-0",
-              isViewMode && "ring-1 ring-white/10",
+              "ml-auto inline-flex rounded-full border border-border bg-card/95 p-1 backdrop-blur-sm shadow-lg pointer-events-auto sm:ml-0",
+              isViewMode && "ring-1 ring-border",
             )}
             role="group"
             aria-label="IITD-VERSE display mode"
@@ -2729,8 +2757,8 @@ export default function ResearchAtlasTiles({
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all",
                 isViewMode
-                  ? "bg-white text-black shadow-sm"
-                  : "text-slate-300 hover:text-white hover:bg-slate-800/80",
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-secondary-foreground hover:text-foreground hover:bg-secondary",
               )}
               aria-pressed={isViewMode}
             >
@@ -2743,8 +2771,8 @@ export default function ResearchAtlasTiles({
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all",
                 isExploreMode
-                  ? "bg-white text-black shadow-sm"
-                  : "text-slate-300 hover:text-white hover:bg-slate-800/80",
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-secondary-foreground hover:text-foreground hover:bg-secondary",
               )}
               aria-pressed={isExploreMode}
             >
@@ -2756,9 +2784,9 @@ export default function ResearchAtlasTiles({
 
         <header className="min-w-0 flex-1 pointer-events-none">
           <div className="w-full max-w-3xl mx-auto relative pointer-events-none">
-            <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-700/70 bg-slate-900/90 p-1.5 shadow-lg backdrop-blur-md pointer-events-auto sm:grid-cols-3 sm:gap-2 sm:p-2">
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-card/95 p-1.5 shadow-lg backdrop-blur-md pointer-events-auto sm:grid-cols-3 sm:gap-2 sm:p-2">
               <FilterCombobox
-                icon={<Building2 className="h-4 w-4 text-emerald-400" />}
+                icon={<Building2 className="h-4 w-4 text-primary" />}
                 placeholder="All departments"
                 searchPlaceholder="Search departments…"
                 value={selectedDepartment}
@@ -2782,7 +2810,7 @@ export default function ResearchAtlasTiles({
               />
 
               <FilterCombobox
-                icon={<User className="h-4 w-4 text-violet-400" />}
+                icon={<User className="h-4 w-4 text-primary" />}
                 placeholder="All faculty"
                 searchPlaceholder="Search faculty…"
                 value={selectedFacultyId}
@@ -2802,7 +2830,7 @@ export default function ResearchAtlasTiles({
 
               <label className="relative col-span-2 min-w-0 sm:col-span-1">
                 <span className="sr-only">Publication period</span>
-                <Calendar className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-sky-400" />
+                <Calendar className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-primary" />
                 <select
                   id="atlas-years"
                   name="years"
@@ -2814,7 +2842,7 @@ export default function ResearchAtlasTiles({
                     setFocusedDomain(null);
                     closeThemeCluster();
                   }}
-                  className="h-10 w-full appearance-none truncate rounded-lg sm:h-11 border border-slate-700 bg-slate-950/80 pl-10 pr-8 text-sm text-slate-100 outline-none transition-colors hover:border-slate-600 focus:border-blue-500"
+                  className="h-10 w-full appearance-none truncate rounded-lg sm:h-11 border border-border bg-background/80 pl-10 pr-8 text-sm text-foreground outline-none transition-colors hover:border-ring/60 focus:border-ring"
                 >
                   <option value={0}>All publication years</option>
                   {[1, 2, 3, 4, 5].map((years) => (
@@ -2823,24 +2851,24 @@ export default function ResearchAtlasTiles({
                     </option>
                   ))}
                 </select>
-                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               </label>
             </div>
 
             {Boolean(searchQuery.trim()) && (
               <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5 pointer-events-auto">
-                <span className="hidden shrink-0 text-[11px] font-semibold uppercase tracking-wide text-slate-400 sm:inline">
+                <span className="hidden shrink-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:inline">
                   {drillTheme ? "Exploring theme:" : "Searching:"}
                 </span>
                 <span
                   title={searchQuery.trim()}
-                  className="inline-flex max-w-[170px] shrink-0 items-center sm:max-w-[240px] gap-1 rounded-md bg-blue-600 px-3 py-1 text-xs font-medium text-white shadow-sm"
+                  className="inline-flex max-w-[170px] shrink-0 items-center sm:max-w-[240px] gap-1 rounded-md bg-primary px-3 py-1 text-xs font-medium text-primary-foreground shadow-sm"
                 >
                   <span className="truncate">{searchQuery.trim()}</span>
                   <button
                     type="button"
                     onClick={exitPrimarySearch}
-                    className="rounded-full p-0.5 hover:bg-white/20"
+                    className="rounded-full p-0.5 hover:bg-primary-foreground/20"
                     aria-label={`Remove ${drillTheme ? "theme" : "search"} ${searchQuery.trim()}`}
                   >
                     <X className="h-3 w-3" />
@@ -2848,16 +2876,16 @@ export default function ResearchAtlasTiles({
                 </span>
                 {drillTheme && focusedDomain && (
                   <>
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                     <span
                       title={focusedDomain}
-                      className="inline-flex max-w-[170px] shrink-0 items-center sm:max-w-[220px] gap-1 rounded-md bg-blue-600 px-3 py-1 text-xs font-medium text-white shadow-sm"
+                      className="inline-flex max-w-[170px] shrink-0 items-center sm:max-w-[220px] gap-1 rounded-md bg-primary px-3 py-1 text-xs font-medium text-primary-foreground shadow-sm"
                     >
                       <span className="truncate">{focusedDomain}</span>
                       <button
                         type="button"
                         onClick={() => focusDomain(focusedDomain)}
-                        className="rounded-full p-0.5 hover:bg-white/20"
+                        className="rounded-full p-0.5 hover:bg-primary-foreground/20"
                         aria-label={`Exit domain ${focusedDomain}`}
                       >
                         <X className="h-3 w-3" />
@@ -2870,7 +2898,7 @@ export default function ResearchAtlasTiles({
                 {!structuredFilterActive && (
                   <>
                     <span
-                      className="inline-flex shrink-0 items-center rounded-full border border-slate-600/80 bg-slate-900/70 px-2.5 py-1 text-[11px] font-medium text-slate-200"
+                      className="inline-flex shrink-0 items-center rounded-full border border-border bg-card/95 px-2.5 py-1 text-[11px] font-medium text-foreground"
                       aria-live="polite"
                     >
                       {searchLoading ? "Counting…" : `${formatCount(matchCount)} papers`}
@@ -2878,7 +2906,7 @@ export default function ResearchAtlasTiles({
                     <button
                       type="button"
                       onClick={clearSearch}
-                      className="ml-1 shrink-0 text-[11px] text-slate-400 transition-colors hover:text-red-300 hover:underline"
+                      className="ml-1 shrink-0 text-[11px] text-muted-foreground transition-colors hover:text-destructive hover:underline"
                     >
                       Clear all
                     </button>
@@ -2889,11 +2917,11 @@ export default function ResearchAtlasTiles({
 
             {structuredFilterActive && (
               <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5 pointer-events-auto">
-                <span className="hidden shrink-0 text-[11px] font-semibold uppercase tracking-wide text-slate-400 sm:inline">
+                <span className="hidden shrink-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:inline">
                   Filtering:
                 </span>
                 {selectedDepartment && (
-                  <span className="inline-flex max-w-[220px] items-center gap-1 rounded-md bg-emerald-700 px-3 py-1 text-xs font-medium text-white shadow-sm">
+                  <span className="inline-flex max-w-[220px] items-center gap-1 rounded-md bg-primary px-3 py-1 text-xs font-medium text-primary-foreground shadow-sm">
                     <span className="truncate">{selectedDepartment}</span>
                     <button
                       type="button"
@@ -2901,7 +2929,7 @@ export default function ResearchAtlasTiles({
                         setSelectedDepartment("");
                         afterStructuredFilterChange();
                       }}
-                      className="rounded-full p-0.5 hover:bg-white/20"
+                      className="rounded-full p-0.5 hover:bg-primary-foreground/20"
                       aria-label={`Remove department filter ${selectedDepartment}`}
                     >
                       <X className="h-3 w-3" />
@@ -2909,7 +2937,7 @@ export default function ResearchAtlasTiles({
                   </span>
                 )}
                 {selectedFacultyId && (
-                  <span className="inline-flex max-w-[220px] items-center gap-1 rounded-md bg-violet-700 px-3 py-1 text-xs font-medium text-white shadow-sm">
+                  <span className="inline-flex max-w-[220px] items-center gap-1 rounded-md bg-primary px-3 py-1 text-xs font-medium text-primary-foreground shadow-sm">
                     <span className="truncate">
                       {facultyOptions.find((faculty) => faculty.facultyId === selectedFacultyId)?.name ?? "Faculty"}
                     </span>
@@ -2919,7 +2947,7 @@ export default function ResearchAtlasTiles({
                         setSelectedFacultyId("");
                         afterStructuredFilterChange();
                       }}
-                      className="rounded-full p-0.5 hover:bg-white/20"
+                      className="rounded-full p-0.5 hover:bg-primary-foreground/20"
                       aria-label="Remove faculty filter"
                     >
                       <X className="h-3 w-3" />
@@ -2927,7 +2955,7 @@ export default function ResearchAtlasTiles({
                   </span>
                 )}
                 {selectedYears > 0 && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-sky-700 px-3 py-1 text-xs font-medium text-white shadow-sm">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1 text-xs font-medium text-primary-foreground shadow-sm">
                     Last {selectedYears} {selectedYears === 1 ? "year" : "years"}
                     <button
                       type="button"
@@ -2935,7 +2963,7 @@ export default function ResearchAtlasTiles({
                         setSelectedYears(0);
                         afterStructuredFilterChange();
                       }}
-                      className="rounded-full p-0.5 hover:bg-white/20"
+                      className="rounded-full p-0.5 hover:bg-primary-foreground/20"
                       aria-label="Remove publication year filter"
                     >
                       <X className="h-3 w-3" />
@@ -2943,7 +2971,7 @@ export default function ResearchAtlasTiles({
                   </span>
                 )}
                 <span
-                  className="inline-flex shrink-0 items-center rounded-full border border-slate-600/80 bg-slate-900/70 px-2.5 py-1 text-[11px] font-medium text-slate-200"
+                  className="inline-flex shrink-0 items-center rounded-full border border-border bg-card/95 px-2.5 py-1 text-[11px] font-medium text-foreground"
                   aria-live="polite"
                 >
                   {searchLoading ? "Counting…" : `${formatCount(matchCount)} papers`}
@@ -2951,7 +2979,7 @@ export default function ResearchAtlasTiles({
                 <button
                   type="button"
                   onClick={clearSearch}
-                  className="ml-1 shrink-0 text-[11px] text-slate-400 transition-colors hover:text-red-300 hover:underline"
+                  className="ml-1 shrink-0 text-[11px] text-muted-foreground transition-colors hover:text-destructive hover:underline"
                 >
                   Clear all
                 </button>
@@ -2965,14 +2993,14 @@ export default function ResearchAtlasTiles({
         ? drillDomainCounts.length > 0
         : filterThemeCounts.length > 0) && (
         <aside
-          className="absolute bottom-3 left-3 right-20 z-30 flex flex-col sm:bottom-4 sm:left-4 sm:right-auto sm:w-[280px] sm:max-h-[min(42vh,320px)] rounded-xl border border-slate-700/70 bg-slate-950/90 shadow-2xl backdrop-blur-md overflow-hidden"
+          className="absolute bottom-3 left-3 right-20 z-30 flex flex-col sm:bottom-4 sm:left-4 sm:right-auto sm:w-[280px] sm:max-h-[min(42vh,320px)] rounded-xl border border-border bg-popover/95 shadow-2xl backdrop-blur-md overflow-hidden"
           aria-label={drillTheme ? "Domains in theme" : "Matched themes"}
         >
-          <div className="shrink-0 flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-700/60">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+          <div className="shrink-0 flex items-center justify-between gap-2 px-3 py-2 border-b border-border">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
               {drillTheme ? `Domains (${drillDomainCounts.length})` : `Themes (${filterThemeCounts.length})`}
             </p>
-            <p className="text-[10px] text-slate-300 font-medium">
+            <p className="text-[10px] text-secondary-foreground font-medium">
               {formatCount(matchCount)} papers
             </p>
           </div>
@@ -2988,10 +3016,10 @@ export default function ResearchAtlasTiles({
                       onClick={() => openDomainCluster(domain)}
                       title={`Show departments in ${domain}`}
                       className={cn(
-                        "flex w-[160px] shrink-0 items-start gap-2.5 rounded-lg border px-2.5 py-2 text-left transition-colors hover:bg-slate-800/70 sm:w-full",
+                        "flex w-[160px] shrink-0 items-start gap-2.5 rounded-lg border px-2.5 py-2 text-left transition-colors hover:bg-secondary sm:w-full",
                         active
-                          ? "border-slate-500 bg-slate-800/60"
-                          : "border-transparent hover:border-slate-600",
+                          ? "border-primary/60 bg-secondary"
+                          : "border-transparent hover:border-ring/60",
                       )}
                     >
                       <span
@@ -2999,10 +3027,10 @@ export default function ResearchAtlasTiles({
                         style={{ backgroundColor: color, boxShadow: `0 0 6px ${color}` }}
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-semibold leading-snug" style={{ color }}>
+                        <span className="block truncate text-xs font-semibold leading-snug" style={{ color: categoryInk(color, palette.isDark) }}>
                           {domain}
                         </span>
-                        <span className="mt-0.5 block text-[11px] text-slate-400">
+                        <span className="mt-0.5 block text-[11px] text-muted-foreground">
                           ({formatCount(count)} papers)
                         </span>
                       </span>
@@ -3016,10 +3044,10 @@ export default function ResearchAtlasTiles({
                     onClick={() => void openThemeCluster(theme)}
                     title={`Open departments in ${theme}`}
                     className={cn(
-                      "flex w-[160px] shrink-0 items-start gap-2.5 rounded-lg border px-2.5 py-2 text-left transition-colors hover:bg-slate-800/70 sm:w-full",
+                      "flex w-[160px] shrink-0 items-start gap-2.5 rounded-lg border px-2.5 py-2 text-left transition-colors hover:bg-secondary sm:w-full",
                       clusterTheme === theme
-                        ? "border-slate-500 bg-slate-800/60"
-                        : "border-transparent hover:border-slate-600",
+                        ? "border-primary/60 bg-secondary"
+                        : "border-transparent hover:border-ring/60",
                     )}
                   >
                     <span
@@ -3027,10 +3055,10 @@ export default function ResearchAtlasTiles({
                       style={{ backgroundColor: color, boxShadow: `0 0 6px ${color}` }}
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-semibold leading-snug" style={{ color }}>
+                      <span className="block truncate text-xs font-semibold leading-snug" style={{ color: categoryInk(color, palette.isDark) }}>
                         {themeDisplayName(theme)}
                       </span>
-                      <span className="mt-0.5 block text-[11px] text-slate-400">
+                      <span className="mt-0.5 block text-[11px] text-muted-foreground">
                         ({formatCount(count)} papers)
                       </span>
                     </span>
@@ -3045,22 +3073,21 @@ export default function ResearchAtlasTiles({
       </div>
 
       {(loading || contextLost) && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/80 backdrop-blur-sm">
-          <div className="flex items-center gap-3 text-slate-300">
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/80 backdrop-blur-sm">
+          <div className="flex items-center gap-3 text-secondary-foreground">
             <Loader2 className="h-6 w-6 animate-spin" />
             <span>{contextLost ? "Restoring visualization…" : "Loading IITD-VERSE…"}</span>
           </div>
         </div>
       )}
       {(webglUnavailable || (error && !loading)) && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black p-6">
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-background p-6">
           <div
-            className="pointer-events-none absolute left-1/2 top-1/2 h-[min(80vw,520px)] w-[min(80vw,520px)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.10),transparent_65%)]"
+            className="pointer-events-none absolute left-1/2 top-1/2 h-[min(80vw,520px)] w-[min(80vw,520px)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,hsl(var(--primary)/0.1),transparent_65%)]"
             aria-hidden
           />
           {webglUnavailable ? (
             <ErrorState
-              tone="dark"
               kind="unknown"
               icon={MonitorX}
               title="3D view isn't supported here"
@@ -3069,19 +3096,18 @@ export default function ResearchAtlasTiles({
               retryLabel="Reload page"
               className="relative"
             >
-              <Button asChild variant="outline" size="sm" className="rounded-full border-slate-600 bg-transparent px-4 text-slate-200 hover:bg-slate-800 hover:text-white">
+              <Button asChild variant="outline" size="sm" className="rounded-full border-border bg-transparent px-4 text-foreground hover:bg-secondary hover:text-foreground">
                 <Link to="/research-areas">Browse research areas</Link>
               </Button>
             </ErrorState>
           ) : (
             <ErrorState
-              tone="dark"
               error={error}
               title="Couldn't load IITD-VERSE"
               onRetry={() => setLoadAttempt((n) => n + 1)}
               className="relative"
             >
-              <Button asChild variant="outline" size="sm" className="rounded-full border-slate-600 bg-transparent px-4 text-slate-200 hover:bg-slate-800 hover:text-white">
+              <Button asChild variant="outline" size="sm" className="rounded-full border-border bg-transparent px-4 text-foreground hover:bg-secondary hover:text-foreground">
                 <Link to="/research-areas">Browse research areas</Link>
               </Button>
             </ErrorState>
@@ -3090,15 +3116,15 @@ export default function ResearchAtlasTiles({
       )}
 
       {showTooltip && (
-        <div className="absolute z-30 max-w-xs rounded-lg border border-slate-600/50 bg-slate-950/90 px-3 py-2.5 text-sm shadow-xl backdrop-blur-md pointer-events-none"
+        <div className="absolute z-30 max-w-xs rounded-lg border border-border bg-popover/95 px-3 py-2.5 text-sm shadow-xl backdrop-blur-md pointer-events-none"
           style={{
             left: Math.min(tooltipPos.x + 14, (containerRef.current?.clientWidth ?? 400) - 280),
             top: Math.max(tooltipPos.y - 8, 72),
           }}>
-          <p className="text-xs text-slate-300">
+          <p className="text-xs text-secondary-foreground">
             {[hovered!.theme, hovered!.domain].filter(Boolean).join(" · ")}
           </p>
-          <p className="mt-1 text-[10px] text-slate-500">Click to open details</p>
+          <p className="mt-1 text-[10px] text-muted-foreground">Click to open details</p>
         </div>
       )}
 
