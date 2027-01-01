@@ -227,10 +227,6 @@ const Home = () => {
 
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="max-w-full sm:max-w-xl md:max-w-2xl lg:max-w-3xl animate-fade-in">
-            <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-white/90 text-xs sm:text-sm mb-4 sm:mb-6">
-              <span>Discover Research Excellence</span>
-            </div>
-
             <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold mb-3 sm:mb-6 leading-tight text-white">
               Exploring Innovation and Research at{" "}
               <span className="bg-gradient-to-r from-blue-400 via-cyan-400 to-teal-400 bg-clip-text text-transparent">
@@ -255,39 +251,16 @@ const Home = () => {
                 </Button>
               </Link>
             </div>
+            <aside aria-label="University ranking" className="mt-6 w-fit border-l-2 border-sky-300/80 pl-3 text-white sm:mt-8">
+              <p className="text-xs font-medium text-sky-100">QS World University Rankings {QS_RANKING.year}</p>
+              <p className="mt-1 text-base font-semibold sm:text-lg">
+                {QS_RANKING.global}th worldwide <span aria-hidden="true" className="mx-1 text-sky-200">·</span>{" "}
+                No. {QS_RANKING.india} in India
+              </p>
+              <p className="mt-0.5 text-xs text-white/85">Up from {QS_RANKING.previousGlobal}rd worldwide in {QS_RANKING.year - 1}.</p>
+            </aside>
           </div>
         </div>
-
-        <aside
-          className="home-qs-panel hidden md:block"
-          aria-label={`QS World University Rankings ${QS_RANKING.year}`}
-        >
-          <div className="home-qs-panel-inner">
-            <div className="home-qs-panel-top">
-              <p className="home-qs-kicker">QS World University Rankings {QS_RANKING.year}</p>
-              <p className="home-qs-lede">
-                Ranked{" "}
-                <span className="text-white font-extrabold">{QS_RANKING.global}th globally</span>
-                {" "}·{" "}
-                <span className="text-white font-extrabold">#{QS_RANKING.india} in India</span>
-              </p>
-            </div>
-
-            <div className="home-qs-ranks">
-              <div className="home-qs-rank-main">
-                <span className="home-qs-rank-value">{QS_RANKING.global}</span>
-                <span className="home-qs-rank-label">Global rank</span>
-                <span className="home-qs-rank-note">
-                  Up from {QS_RANKING.previousGlobal} in {QS_RANKING.year - 1}
-                </span>
-              </div>
-              <div className="home-qs-rank-india">
-                <span className="home-qs-rank-value">#{QS_RANKING.india}</span>
-                <span className="home-qs-rank-label">In India</span>
-              </div>
-            </div>
-          </div>
-        </aside>
 
         <div className="absolute bottom-8 left-1/2 -translate-x-1/2 hidden md:flex flex-col items-center gap-2 text-white/60 z-10 pointer-events-none">
           <span className="text-xs uppercase tracking-widest">Scroll to explore</span>
